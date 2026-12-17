@@ -1,0 +1,138 @@
+{
+  "final_model": "LightGBM",
+  "final_horizon_weeks": 8,
+  "why_model": "LightGBM. The best challenger (Weighted blending) gained +0.6% on cal (98.75% CI -0.5% to +1.5%, won 3/3 folds), which is not a reliable gain, so LightGBM is kept.",
+  "model_flags": [],
+  "why_horizon": "8 weeks. Weeks 1-4: the 8-week model's loss is +0.5% vs the 4-week model (98.75% CI -0.7% to +1.8%; the upper bound may be at most +2%). Weeks 5-8: the 8-week model beats seasonal naive by +23.9% (98.75% CI +20.3% to +28.1%; lower bound must be above 0). Both conditions hold, so the longer horizon is worth it.",
+  "features": [
+    "h",
+    "lag_0",
+    "lag_1",
+    "lag_2",
+    "lag_3",
+    "lag_4",
+    "lag_5",
+    "lag_6",
+    "lag_7",
+    "roll_mean_4",
+    "roll_mean_12",
+    "roll_std_12",
+    "roll_med_12",
+    "roll_mean_52",
+    "zero_share_12",
+    "hist_mean",
+    "same_week_ly",
+    "promo_now",
+    "hol_fut",
+    "woy_fut",
+    "month_fut",
+    "family_code",
+    "item_class",
+    "perishable",
+    "store_type",
+    "cluster"
+  ],
+  "feature_selection_by_fold": [
+    {
+      "fold": 0,
+      "dropped": "none",
+      "selection kept": true
+    },
+    {
+      "fold": 1,
+      "dropped": "none",
+      "selection kept": true
+    },
+    {
+      "fold": 2,
+      "dropped": "none",
+      "selection kept": true
+    }
+  ],
+  "promo_ablation": {
+    "P(target>0 | promo_fut>0)": 1.0,
+    "P(target>0)": 0.9607298338274739,
+    "valid scaled pinball with": 0.12293852765479842,
+    "without": 0.12488448722995689,
+    "loss change when dropped": 0.015828720355449244,
+    "dropped": true
+  },
+  "leakage_audit": {
+    "split_boundaries": "passed",
+    "causality_test": "passed",
+    "suspicious_correlations": {}
+  },
+  "cleaning": {
+    "weeks outside first-to-last sale dropped": 21566,
+    "series dropped (almost never sell, or < 26 weeks before the design window ends)": 50,
+    "outlier weeks (> Q3 + 5 IQR of selling weeks)": 1523,
+    "suspected stockout weeks (censored)": 11401,
+    "series, regular": 1781,
+    "series, intermittent": 26,
+    "panel rows": 326091
+  },
+  "data_quality": {
+    "daily rows": 8449228,
+    "duplicate store-item-day keys": 0,
+    "null unit_sales": 0,
+    "negative unit_sales rows (returns)": 559,
+    "returned volume / sold volume": 8e-05,
+    "rows with missing onpromotion (set to 0)": 451150
+  },
+  "fit_diagnostics": {
+    "ok": 17,
+    "check overfitting": 1
+  },
+  "test_spl_pooled": {
+    "all": 0.12938227846221684,
+    "regular": 0.1237091851836137,
+    "intermittent": 0.8170179147617008
+  },
+  "test_vs": {
+    "E1": [
+      0.2687704714924204,
+      0.22792693407860556,
+      0.30589395749968873
+    ],
+    "E0": [
+      0.15522946885560984,
+      0.11733667497071576,
+      0.20920872034817212
+    ],
+    "procedure vs E1": [
+      0.2827198982757,
+      0.24992390992564098,
+      0.3186960973454338
+    ]
+  },
+  "calibration": "Split conformal moves pooled test coverage from 87.8% to 90.9% (target 90%); SKUs below 80% coverage go from 22.6% to 15.0%.",
+  "oil_ablation": {
+    "valid scaled pinball with": 0.12488448722995689,
+    "without": 0.12489393375387942,
+    "loss change when dropped": 7.564209240129571e-05,
+    "dropped": true
+  },
+  "forecast_sanity": {
+    "rows": 12768,
+    "series": 1596,
+    "P90 rows capped by the guard": 0,
+    "share capped": 0.0,
+    "P90/P50 median (P50 >= 1)": 1.5788385059191126,
+    "P90/P50 p99": 3.8183245655223583,
+    "P90/P50 max (P50 >= 1)": 15.010317485607011,
+    "largest P90": 3815.610846597694
+  },
+  "p90_guarded_rows_in_test": {
+    "H=4 fold 0": 0,
+    "H=4 fold 1": 3,
+    "H=4 fold 2": 77,
+    "H=8 fold 0": 0,
+    "H=8 fold 1": 0,
+    "H=8 fold 2": 502
+  },
+  "shap_top_groups": {
+    "rolling & level": 0.383,
+    "history (lags)": 0.231,
+    "calendar & holidays": 0.158
+  }
+}

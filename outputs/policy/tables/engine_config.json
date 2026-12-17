@@ -1,0 +1,12 @@
+{
+  "rho": 0.5,
+  "spread": 1.0,
+  "target_csl": 0.95,
+  "review_weeks": 1,
+  "horizon": 8,
+  "max_protection_weeks": 5,
+  "sigma_cap": 2.0,
+  "mc_paths": 1000,
+  "policy": "P2",
+  "as_of_week": "2017-08-07"
+}
