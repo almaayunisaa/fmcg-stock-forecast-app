@@ -82,6 +82,15 @@ def _leaves(obj, acc: list, groups: list):
             _leaves(v, acc, groups)
     elif isinstance(obj, str):
         acc.extend(v for _, v, _, _ in extract_numbers(obj))
+        acc.extend(_sku_parts(obj))
+
+
+_SKU = re.compile(r"\b(\d+)_(\d+)\b")
+
+
+def _sku_parts(text: str) -> list[float]:
+    """Store and item numbers inside SKU ids (44_1047679 -> 44, 1047679), so an answer may name them on their own."""
+    return [float(x) for m in _SKU.finditer(text or "") for x in m.groups()]
 
 
 def evidence_pool(tool_results: list, user_text: str) -> list[float]:
@@ -91,6 +100,7 @@ def evidence_pool(tool_results: list, user_text: str) -> list[float]:
     for g in groups:                                        # differences within one result object (e.g. now vs scenario)
         acc.extend(abs(a - b) for a, b in combinations(g, 2))
     acc.extend(v for _, v, _, _ in extract_numbers(user_text))
+    acc.extend(_sku_parts(user_text))
     acc.extend(v * 100 for v in list(acc) if -1 <= v <= 1)  # probabilities and shares shown as percentages
     return acc
 

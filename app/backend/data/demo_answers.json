@@ -1,0 +1,125 @@
+{
+  "as_of_week": "2017-08-07",
+  "generated_at": "2026-12-19T07:26:05+00:00",
+  "answers": {
+    "Which SKUs are most at risk of running out before their next delivery?": {
+      "answer": "Here are the SKUs currently at the highest risk of running out before their next delivery (as of week 2017-08-07):\n\n* **47_1463507** (Store 47, BEVERAGES, supplier BEVE-2): Stockout probability 100%, on hand 0.0, recommended order 2496.0 (order value $8,087.04*).\n* **45_1114566** (Store 45, BEVERAGES, supplier BEVE-2): Stockout probability 97%, on hand 168.0, recommended order 2688.0 (order value $2,042.88*).\n* **13_592942** (Store 13, GROCERY I, supplier GROC-2): Stockout probability 88%, on hand 2.0, recommended order 48.0 (order value $66.24*).\n* **13_115893** (Store 13, GROCERY I, supplier GROC-2): Stockout probability 83%, on hand 74.0, recommended order 228.0 (order value $490.20*).\n* **13_517615** (Store 13, GROCERY I, supplier GROC-2): Stockout probability 56%, on hand 67.0, recommended order 360.0 (order value $860.40*).\n\n*\\*Note: Suppliers, costs, lead times, budgets and storage limits are synthetic.*",
+      "grounded": true,
+      "ungrounded_numbers": [],
+      "repaired": false,
+      "tool_calls": [
+        {
+          "tool": "list_skus",
+          "arguments": {
+            "limit": 5,
+            "at_risk_only": true,
+            "sort_by": "risk"
+          },
+          "ok": true,
+          "ms": 12
+        }
+      ],
+      "llm_calls": 2,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "latency_ms": 2588,
+      "as_of_week": "2017-08-07"
+    },
+    "What happens if supplier GROC-1 is 2 weeks late?": {
+      "answer": "If supplier GROC-1 is 2 weeks late as of week 2017-08-07, 316 SKUs become at risk (up from 0), and estimated lost sales costs (note: costs, budgets, and lead times are synthetic) rise from $603.98 to $32,581.78.\n\n* **45_554143**: Stockout probability increases from 8.7% to 98.3% (reorder point rises from 659.53 to 1,237.09; lost sales cost $222.55).\n* **44_1057033**: Stockout probability increases from 4.6% to 97.4% (reorder point rises from 943.37 to 1,693.19; lost sales cost $287.13).\n* **45_1160872**: Stockout probability increases from 5.0% to 97.0% (reorder point rises from 718.83 to 1,270.97; lost sales cost $303.82).\n* **45_414421**: Stockout probability increases from 9.6% to 96.9% (reorder point rises from 319.48 to 577.28; lost sales cost $159.77).\n* **45_305229**: Stockout probability increases from 4.3% to 96.6% (reorder point rises from 1,082.74 to 1,897.58; lost sales cost $208.85).",
+      "grounded": true,
+      "ungrounded_numbers": [],
+      "repaired": false,
+      "tool_calls": [
+        {
+          "tool": "run_scenario",
+          "arguments": {
+            "top": 10,
+            "supplier": "GROC-1",
+            "lead_time_delta_weeks": 2
+          },
+          "ok": true,
+          "ms": 320
+        }
+      ],
+      "llm_calls": 2,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "latency_ms": 2803,
+      "as_of_week": "2017-08-07"
+    },
+    "Why is the forecast for 47_1463507 what it is?": {
+      "answer": "The forecast for SKU 47_1463507 is primarily driven by recent sales and sales level/trend, which raise the forecast.\n\n* Recent sales (lags) share: 0.383 (raises)\n* Sales level and trend share: 0.163 (raises)\n* Same week last year share: 0.131 (lowers)\n* Promotion share: 0.113 (lowers)\n* Weeks ahead share: 0.102 (raises)\n* For all 8 weeks ahead (starting 2017-08-14 through 2017-10-02), the top driver is recent sales (lags) (direction: up).",
+      "grounded": true,
+      "ungrounded_numbers": [],
+      "repaired": false,
+      "tool_calls": [
+        {
+          "tool": "explain_forecast",
+          "arguments": {
+            "sku": "47_1463507"
+          },
+          "ok": true,
+          "ms": 8
+        }
+      ],
+      "llm_calls": 2,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "latency_ms": 1797,
+      "as_of_week": "2017-08-07"
+    },
+    "Store 44 gets only half its usual budget this week. Which orders get cut?": {
+      "answer": "When Store 44\u2019s budget is cut to half this week, 67 out of 126 needed orders are completely dropped, 55 receive a minimal order, and only 4 receive full orders. \n\n* **Budget & Storage Impact:** The reduced budget available is 110,651.40 (synthetic currency), of which 60,495.06 is used across 59 placed orders.\n* **Examples of Cut Orders:**\n  * `44_1047679` (BEVERAGES, supplier BEVE-2): wanted 7,416.0 units, order cut to 0.0.\n  * `44_364606` (GROCERY I, supplier GROC-2): wanted 876.0 units, order cut to 0.0.\n  * `44_1427659` (DAIRY, supplier DAIR-2): wanted 1,428.0 units, order cut to 0.0.\n  * `44_999547` (CLEANING, supplier CLEA-1): wanted 792.0 units, order cut to 0.0.\n  * `44_913363` (CLEANING, supplier CLEA-1): wanted 582.0 units, order cut to 0.0.",
+      "grounded": true,
+      "ungrounded_numbers": [],
+      "repaired": false,
+      "tool_calls": [
+        {
+          "tool": "get_overview",
+          "arguments": {},
+          "ok": true,
+          "ms": 7
+        },
+        {
+          "tool": "optimize_replenishment",
+          "arguments": {
+            "top": 10,
+            "budget_factor": 0.5,
+            "store_nbr": 44
+          },
+          "ok": true,
+          "ms": 138
+        }
+      ],
+      "llm_calls": 3,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "latency_ms": 3222,
+      "as_of_week": "2017-08-07"
+    },
+    "If DAIRY demand jumps 30%, how many SKUs become at risk?": {
+      "answer": "If DAIRY demand jumps 30%, 61 SKUs become at risk (an increase of 57 newly at-risk SKUs from the baseline of 4). Note that suppliers, costs, lead times, budgets, and storage limits are synthetic.\n\n* **SKUs in scope:** 158\n* **At risk now:** 4\n* **At risk under scenario:** 61\n* **Newly at risk:** 57\n* **Lost sales cost under scenario:** $3,191.79",
+      "grounded": true,
+      "ungrounded_numbers": [],
+      "repaired": false,
+      "tool_calls": [
+        {
+          "tool": "run_scenario",
+          "arguments": {
+            "top": 10,
+            "family": "DAIRY",
+            "demand_shock_pct": 30
+          },
+          "ok": true,
+          "ms": 143
+        }
+      ],
+      "llm_calls": 2,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "latency_ms": 2152,
+      "as_of_week": "2017-08-07"
+    }
+  }
+}

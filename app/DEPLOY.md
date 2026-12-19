@@ -24,7 +24,7 @@ GitHub push ─► Actions: tests ─► image to GHCR ─► az containerapp up
 cd backend
 python scripts/copy_tables.py <path to outputs/policy/tables>   # if the tables changed
 # put GROQ_API_KEY and GEMINI_API_KEY in backend/.env (copy .env.example)
-python scripts/build_demo_answers.py      # writes data/demo_answers.json
+python scripts/copy_tables.py ..\..\outputs\policy\tables     # writes data/demo_answers.json
 python eval/run_eval.py                   # optional but recommended: eval/results/report.md
 pytest
 ```

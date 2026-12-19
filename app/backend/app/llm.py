@@ -7,6 +7,7 @@ limited or down, the next one in LLM_CHAIN is tried.
 from __future__ import annotations
 
 import os
+import re
 import time
 from dataclasses import dataclass
 
@@ -18,6 +19,20 @@ PRESETS = {
     "ollama": ("http://localhost:11434/v1", None, "qwen3:8b"),
 }
 RETRYABLE = {408, 409, 429, 500, 502, 503, 504}
+RETRY_429 = int(os.getenv("LLM_RETRY_429", "2"))              # waits on a rate limit, last provider only
+RETRY_MAX_WAIT_S = float(os.getenv("LLM_RETRY_MAX_WAIT_S", "8"))
+
+
+def retry_after(r: httpx.Response) -> float | None:
+    """Seconds the provider asks us to wait: Retry-After header (Groq, most APIs) or retryDelay in the body (Gemini)."""
+    h = r.headers.get("retry-after")
+    if h:
+        try:
+            return max(0.0, float(h))
+        except ValueError:
+            pass
+    m = re.search(r'"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"', r.text or "")
+    return float(m.group(1)) if m else None
 
 
 class LLMError(Exception):
@@ -62,13 +77,15 @@ class ChatClient:
         if not self.providers:
             raise LLMError("No LLM provider configured. Set GROQ_API_KEY or GEMINI_API_KEY, or LLM_CHAIN=ollama.")
         errors = []
-        for p in self.providers:
+        for i, p in enumerate(self.providers):
+            last = i == len(self.providers) - 1
             body = {"model": p.model, "messages": messages, "temperature": temperature}
             if tools:
                 body["tools"] = tools
                 body["tool_choice"] = "auto"
             headers = {"Authorization": f"Bearer {p.api_key}"} if p.api_key else {}
-            for attempt in range(2):                                   # one quick retry per provider
+            waits_429 = 0
+            for attempt in range(2 + RETRY_429):
                 try:
                     r = self.http.post(f"{p.base_url}/chat/completions", json=body, headers=headers)
                 except httpx.HTTPError as e:
@@ -85,7 +102,20 @@ class ChatClient:
                 errors.append(f"{p.name}: HTTP {r.status_code}")
                 if r.status_code not in RETRYABLE:
                     break                                              # bad key or bad request: next provider
-                if r.status_code == 429 or attempt == 1:
-                    break                                              # quota: no point retrying the same one
+                if r.status_code == 429:
+                    # Another provider is waiting: move on. Last (or only) provider: wait out a per-minute limit,
+                    # but only if the provider asks for a short wait; a daily quota asks for hours, so give up.
+                    if not last or waits_429 >= RETRY_429:
+                        break
+                    wait = retry_after(r)
+                    if wait is None:
+                        wait = 3.0 * (waits_429 + 1)
+                    if wait > RETRY_MAX_WAIT_S:
+                        break
+                    waits_429 += 1
+                    time.sleep(wait)
+                    continue
+                if attempt >= 1:
+                    break                                              # server error twice: next provider
                 time.sleep(1.0)
         raise LLMError("All LLM providers failed: " + "; ".join(errors))

@@ -230,3 +230,8 @@ def test_demo_answers_ignored_for_other_data(store, tmp_path, monkeypatch):
         "q": {"answer": "x", "grounded": True}}}))
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     assert main.load_demo_answers(store) == {}
+
+def test_grounding_accepts_item_and_store_numbers_from_sku_ids():
+    res = [{"error": "sku_not_found", "suggestions": ["47_1463507", "44_1463507"]}]
+    ans = "There is no store 999. Item 1463507 is stocked in store 47 and store 44."
+    assert agent.ungrounded_numbers(ans, res, "Status of SKU 999_1463507?") == []
