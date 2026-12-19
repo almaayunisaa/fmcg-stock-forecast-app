@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 
+export const API_READY = "restock:api-ready";
+
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public suggestions: string[] = []) {
     super(message);
@@ -12,7 +14,7 @@ export class ApiError extends Error {
 
 export async function api<T>(path: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), init?.timeoutMs ?? 60000);
+  const timer = setTimeout(() => ctrl.abort(), init?.timeoutMs ?? 120000); // room for a cold start
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
@@ -67,6 +69,15 @@ export function useApi<T>(path: string | null) {
   useEffect(() => {
     load();
   }, [load]);
+
+  // When the server finishes waking up, retry anything that failed while it was asleep.
+  useEffect(() => {
+    const onReady = () => {
+      if (error) load();
+    };
+    window.addEventListener(API_READY, onReady);
+    return () => window.removeEventListener(API_READY, onReady);
+  }, [error, load]);
 
   return { data, error, loading, reload: load };
 }
@@ -213,5 +224,6 @@ export interface ChatReply {
   tool_calls: { tool: string; arguments: Record<string, unknown>; ok: boolean }[];
   latency_ms: number;
   cached: boolean;
+  precomputed?: boolean;
   model?: string;
 }

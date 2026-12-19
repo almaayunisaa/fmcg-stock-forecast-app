@@ -202,3 +202,31 @@ def test_chat_llm_down_returns_503(api):
 def test_chat_examples(api):
     r = api.get("/chat/examples").json()
     assert len(r["examples"]) == 5 and "{" not in " ".join(r["examples"])
+
+
+# ------------------------------------------------------------------ precomputed demo answers
+def test_demo_answers_served_without_llm(api, store, tmp_path, monkeypatch):
+    q = main.example_questions(store)[0]
+    good = {"answer": "Precomputed.", "grounded": True, "ungrounded_numbers": [], "tool_calls": [
+        {"tool": "list_skus", "arguments": {}, "ok": True}], "llm_calls": 2, "latency_ms": 1}
+    f = tmp_path / "demo_answers.json"
+    f.write_text(json.dumps({"as_of_week": store.as_of, "answers": {q: good, "bad one": {**good, "grounded": False}}}))
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    main.STATE["demo"] = main.load_demo_answers(store)
+    assert list(main.STATE["demo"]) == [main.norm(q)]
+
+    class NoLLM:
+        configured = False
+    main.STATE["llm"] = NoLLM()
+    r = api.post("/chat", json={"messages": [{"role": "user", "content": "  " + q.upper() + " "}]}).json()
+    assert r["answer"] == "Precomputed." and r["precomputed"]
+    ex = api.get("/chat/examples").json()
+    assert ex["instant"][0] is True and ex["instant"][1] is False
+    main.STATE["demo"] = {}
+
+
+def test_demo_answers_ignored_for_other_data(store, tmp_path, monkeypatch):
+    (tmp_path / "demo_answers.json").write_text(json.dumps({"as_of_week": "1999-01-01", "answers": {
+        "q": {"answer": "x", "grounded": True}}}))
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    assert main.load_demo_answers(store) == {}

@@ -21,7 +21,7 @@ running it to skip tests or change port.
 pip install -r requirements-dev.txt
 python scripts/copy_tables.py /path/to/outputs/policy/tables   # once, after each notebook run
 uvicorn app.main:app --reload
-pytest                                                           # 40 tests, no API key needed
+pytest                                                           # 44 tests, no API key needed
 ```
 
 Open http://localhost:8000/docs for the interactive docs.
@@ -58,9 +58,11 @@ SKUs are written `store_item`, e.g. `44_1047679`. Errors come back as
   `grounded` and `ungrounded_numbers` so the UI can show a warning.
 - **Guardrails:** the client can send only user/assistant turns (no system or tool messages), at most
   `CHAT_MAX_TURNS` turns of `CHAT_MAX_CHARS` characters. Tools are read-only. Off-topic questions are declined.
-- **Free-quota protection:** `CHAT_DAILY_LLM_CALLS` caps LLM calls per UTC day for the whole demo, `/chat` has
-  its own per-IP limit, and first-turn answers are cached, so clicking the example questions costs nothing after
-  the first time.
+- **Free-quota protection:** answers to the example questions are generated once
+  (`python scripts/build_demo_answers.py`, saved to `data/demo_answers.json` and baked into the image), so they
+  return instantly, cost no quota and survive scale-to-zero; they are ignored if they were made from other data.
+  `CHAT_DAILY_LLM_CALLS` caps LLM calls per UTC day for the whole demo, `/chat` has its own per-IP limit, and other
+  first-turn answers are cached in memory.
 
 Response shape:
 
@@ -105,6 +107,10 @@ refused. Put the report table in the project README.
 Settings can also go in a `.env` file next to `app/` (copy `.env.example`); real environment variables win.
 
 The rate limiter is in memory, per replica. Keep Azure Container Apps at max 1 replica, or move it to Redis.
+
+## Deploy
+
+See `../DEPLOY.md` (Azure Container Apps + GitHub Actions) and the scripts in `deploy/`.
 
 ## Docker
 

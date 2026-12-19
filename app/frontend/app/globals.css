@@ -265,3 +265,11 @@ input[type="range"] { width: 100%; accent-color: var(--ink); height: 28px; }
 .dl dt { color: var(--muted); }
 .dl dd { margin: 0; text-align: right; font-weight: 600; }
 details summary { cursor: pointer; font-weight: 600; }
+
+/* ------------------------------------------------------------------ server wake-up banner */
+.wake {
+  max-width: 1120px; margin: 0 0 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--tag);
+  border-radius: var(--r-s); padding: 12px 14px; font-size: 15px;
+}
+.wake.down { border-left-color: var(--risk); justify-content: space-between; }

@@ -1,0 +1,10 @@
+.env
+.env.local
+node_modules/
+.next/
+.venv/
+__pycache__/
+.pytest_cache/
+backend/eval/results/
+*.tsbuildinfo
+next-env.d.ts

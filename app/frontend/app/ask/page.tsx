@@ -45,7 +45,7 @@ function Markdown({ text }: { text: string }) {
 
 function Ask() {
   const sp = useSearchParams();
-  const ex = useApi<{ examples: string[]; llm_configured: boolean; quota_left_today: number }>("/chat/examples");
+  const ex = useApi<{ examples: string[]; instant: boolean[]; llm_configured: boolean; quota_left_today: number }>("/chat/examples");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -100,7 +100,8 @@ function Ask() {
 
       {offline && (
         <div className="callout warn">
-          The assistant is switched off on this server. Every other page still works.
+          Live answers are switched off on this server{ex.data?.instant.some(Boolean) ? ", but the example questions still work" : ""}.
+          Every other page works as usual.
         </div>
       )}
 
@@ -109,8 +110,8 @@ function Ask() {
           <div className="suggest">
             <p className="h3">Try one of these</p>
             {ex.loading && <Loading lines={3} height={44} />}
-            {(ex.data?.examples ?? []).map((q) => (
-              <button key={q} onClick={() => send(q)} disabled={busy || !!offline}>
+            {(ex.data?.examples ?? []).map((q, i) => (
+              <button key={q} onClick={() => send(q)} disabled={busy || (!!offline && !ex.data?.instant[i])}>
                 {q}
               </button>
             ))}

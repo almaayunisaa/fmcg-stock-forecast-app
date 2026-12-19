@@ -14,7 +14,7 @@ import httpx
 
 PRESETS = {
     "groq": ("https://api.groq.com/openai/v1", "GROQ_API_KEY", "openai/gpt-oss-120b"),
-    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY", "gemini-2.5-flash"),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY", "gemini-3.5-flash-lite"),
     "ollama": ("http://localhost:11434/v1", None, "qwen3:8b"),
 }
 RETRYABLE = {408, 409, 429, 500, 502, 503, 504}

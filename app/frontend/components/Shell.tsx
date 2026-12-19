@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { useApi, type Overview } from "@/lib/api";
+import { API_READY, api, useApi, type Overview } from "@/lib/api";
 
 // ------------------------------------------------------------------ store filter shared by every page
 type StoreCtx = { store: number | null; setStore: (s: number | null) => void; stores: number[] };
@@ -48,6 +48,46 @@ function StoreSelect({ id }: { id: string }) {
       ))}
     </select>
   );
+}
+
+// ------------------------------------------------------------------ server wake-up
+// The API scales to zero when nobody uses it. Ping it as soon as the app opens, so it is awake by the time the
+// visitor clicks, and say what is happening if it takes more than a moment.
+function ServerStatus() {
+  const [state, setState] = useState<"checking" | "slow" | "ready" | "down">("checking");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let done = false;
+    setState("checking");
+    const slow = setTimeout(() => !done && setState("slow"), 2500);
+    api<{ status: string }>("/health", { timeoutMs: 120000 })
+      .then(() => {
+        setState("ready");
+        window.dispatchEvent(new Event(API_READY));
+      })
+      .catch(() => setState("down"))
+      .finally(() => {
+        done = true;
+        clearTimeout(slow);
+      });
+    return () => clearTimeout(slow);
+  }, [attempt]);
+
+  if (state === "slow")
+    return (
+      <div className="wake" role="status">
+        <span className="typing" aria-hidden="true"><i /><i /><i /></span>
+        Waking up the data server. The first visit after a quiet spell takes up to half a minute.
+      </div>
+    );
+  if (state === "down")
+    return (
+      <div className="wake down" role="alert">
+        The data server isn&apos;t answering.
+        <button className="btn ghost" onClick={() => setAttempt((a) => a + 1)}>Try again</button>
+      </div>
+    );
+  return null;
 }
 
 // ------------------------------------------------------------------ navigation
@@ -127,7 +167,10 @@ export default function Shell({ children }: { children: ReactNode }) {
           <StoreSelect id="store-mobile" />
         </header>
 
-        <main className="main">{children}</main>
+        <main className="main">
+          <ServerStatus />
+          {children}
+        </main>
 
         <nav className="tabbar" aria-label="Main">
           {NAV.map((n) => (

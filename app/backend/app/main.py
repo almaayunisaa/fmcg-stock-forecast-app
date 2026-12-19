@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import threading
 import time
 from collections import OrderedDict, defaultdict, deque
@@ -26,6 +27,7 @@ async def lifespan(app: FastAPI):
     STATE["store"] = data.load(settings.data_dir)
     STATE["loaded_in_s"] = round(time.time() - t0, 2)
     STATE.setdefault("llm", ChatClient(providers_from_env(), timeout_s=settings.llm_timeout_s))
+    STATE["demo"] = load_demo_answers(STATE["store"])
     yield
     STATE.clear()
 
@@ -186,15 +188,41 @@ def _settle_quota(actual: int) -> None:
         _quota["used"] -= _MAX_LLM_CALLS_PER_CHAT - actual
 
 
-@app.get("/chat/examples")
-def chat_examples():
-    st = S()
+def example_questions(st) -> list[str]:
     c = st.current
     top = c.sort_values("max_stockout_probability_before_next_delivery", ascending=False).iloc[0]
     fill = {"supplier": c["supplier"].value_counts().index[0], "sku": top["sid"],
             "store": int(c["store_nbr"].value_counts().index[0])}
+    return [e.format(**fill) for e in EXAMPLES]
+
+
+def norm(q: str) -> str:
+    return " ".join(q.lower().split())
+
+
+def load_demo_answers(st) -> dict:
+    """Answers to the example questions, generated once before deploy (scripts/build_demo_answers.py) and baked
+    into the image. They survive scale-to-zero, cost no LLM quota and return instantly. Ignored if they were made
+    from other data than the tables now loaded."""
+    path = settings.data_dir / "demo_answers.json"
+    if not path.exists():
+        return {}
+    try:
+        d = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if d.get("as_of_week") != st.as_of:
+        return {}
+    return {norm(q): a for q, a in d.get("answers", {}).items() if a.get("grounded") and a.get("answer")}
+
+
+@app.get("/chat/examples")
+def chat_examples():
+    st = S()
     llm = STATE["llm"]
-    return {"examples": [e.format(**fill) for e in EXAMPLES], "llm_configured": llm.configured,
+    qs = example_questions(st)
+    demo = STATE.get("demo", {})
+    return {"examples": qs, "instant": [norm(q) in demo for q in qs], "llm_configured": llm.configured,
             "quota_left_today": max(0, settings.chat_daily_llm_calls - _quota["used"])
             if _quota["day"] == dt.datetime.now(dt.timezone.utc).date() else settings.chat_daily_llm_calls}
 
@@ -206,11 +234,14 @@ def chat(body: ChatIn):
         raise tools.ToolError("bad_request", "The last message must come from the user.", [], 422)
     if any(len(m["content"]) > settings.chat_max_chars for m in msgs):
         raise tools.ToolError("too_long", f"Messages are limited to {settings.chat_max_chars} characters.", [], 422)
+    key = norm(msgs[0]["content"]) if len(msgs) == 1 else None
+    demo = STATE.get("demo", {})
+    if key and key in demo:
+        return {**demo[key], "cached": True, "precomputed": True}
     llm = STATE["llm"]
     if not llm.configured:
         raise tools.ToolError("llm_not_configured", "No LLM is configured on the server (set GROQ_API_KEY, "
                               "GEMINI_API_KEY or LLM_CHAIN=ollama).", [], 503)
-    key = " ".join(msgs[0]["content"].lower().split()) if len(msgs) == 1 else None
     if key and key in _cache:
         with _lock:
             _cache.move_to_end(key)
