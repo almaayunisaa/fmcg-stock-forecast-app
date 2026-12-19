@@ -77,7 +77,7 @@ function ServerStatus() {
     return (
       <div className="wake" role="status">
         <span className="typing" aria-hidden="true"><i /><i /><i /></span>
-        Waking up the data server. The first visit after a quiet spell takes up to half a minute.
+        Waking up the data server. The first visit after a quiet spell can take about a minute.
       </div>
     );
   if (state === "down")

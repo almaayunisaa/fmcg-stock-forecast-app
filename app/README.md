@@ -10,4 +10,4 @@ that answers with checked figures.
 Windows: double-click `run_all.bat`. It opens the API and the app in two windows, then the browser.
 Put an LLM key in `backend/.env` (created on first run) to enable the Ask page.
 
-Deploy (Azure Container Apps + Vercel, free tiers): see `DEPLOY.md`.
+Deploy (Render + Vercel, free tiers): see `DEPLOY.md`.

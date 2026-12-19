@@ -5,12 +5,11 @@ on:
     branches: [main]
     paths: ["app/backend/**", ".github/workflows/backend.yml"]
   pull_request:
-    paths: ["backend/**"]
+    paths: ["app/backend/**"]
   workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   test:
@@ -30,52 +29,5 @@ jobs:
         run: pytest -q
       - name: Eval cases resolve against the data
         run: python eval/run_eval.py --dry-run
-
-  image:
-    needs: test
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    outputs:
-      image: ${{ steps.name.outputs.image }}
-    steps:
-      - uses: actions/checkout@v6
-      - id: name
-        # GHCR needs a lowercase owner
-        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/restock-api" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v7
-        with:
-          context: app/backend
-          push: true
-          tags: |
-            ${{ steps.name.outputs.image }}:${{ github.sha }}
-            ${{ steps.name.outputs.image }}:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-  deploy:
-    needs: image
-    # Runs once the Azure app exists and the repo has the AZURE_CREDENTIALS secret and ACA_APP / ACA_RG variables.
-    if: vars.ACA_APP != '' && vars.ACA_RG != ''
-    runs-on: ubuntu-latest
-    steps:
-      - uses: azure/login@v2
-        with:
-          creds: ${{ secrets.AZURE_CREDENTIALS }}
-      - name: Point the container app at the new image
-        run: |
-          az extension add --name containerapp --upgrade -y --only-show-errors
-          az containerapp update -n "${{ vars.ACA_APP }}" -g "${{ vars.ACA_RG }}" \
-            --image "${{ needs.image.outputs.image }}:${{ github.sha }}" --only-show-errors -o none
-          url="https://$(az containerapp show -n "${{ vars.ACA_APP }}" -g "${{ vars.ACA_RG }}" --query properties.configuration.ingress.fqdn -o tsv)"
-          echo "Deployed: $url"
-          for i in $(seq 1 30); do
-            if curl -fsS "$url/health"; then echo; exit 0; fi
-            sleep 5
-          done
-          echo "Health check did not pass within 150 s"; exit 1
+      - name: Docker image builds (Render builds the same Dockerfile)
+        run: docker build -t restock-api .

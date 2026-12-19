@@ -18,6 +18,9 @@ def lognormal_params(store: DataStore, p50: np.ndarray, p90: np.ndarray):
     return med, np.minimum(sig * store.cfg.get("spread", 1.0), store.cfg["sigma_cap"])
 
 
+PATH_CHUNK = 256          # SKUs simulated at once; bounds memory so the API fits in 512 MB
+
+
 def protection_paths(store: DataStore, idx: np.ndarray, n_paths: int, seed: int,
                      lead_time_delta: int = 0, demand_factor: float = 1.0):
     """Simulated demand over lead time + review for SKUs `idx`.
@@ -25,21 +28,32 @@ def protection_paths(store: DataStore, idx: np.ndarray, n_paths: int, seed: int,
     Returns (baseline, scenario), each (n_paths, len(idx)). Both use the same random draws, so the difference
     between them comes from the scenario alone, not from simulation noise.
     """
-    H, R, rho = store.horizon, int(store.cfg["review_weeks"]), float(store.cfg["rho"])
+    H, rho = store.horizon, float(store.cfg["rho"])
     rng = np.random.default_rng(seed)
     n = len(idx)
-    z = np.sqrt(rho) * rng.standard_normal((n_paths, n, 1)) + np.sqrt(1 - rho) * rng.standard_normal((n_paths, n, H))
+    # All draws are made up front, so the results do not depend on PATH_CHUNK
+    common = rng.standard_normal((n_paths, n, 1))
+    weekly = rng.standard_normal((n_paths, n, H))
     u = rng.random((n_paths, n))
-    out = []
-    for delta, f in ((0, 1.0), (lead_time_delta, demand_factor)):
-        med, sig = lognormal_params(store, store.p50[idx] * f, store.p90[idx] * f)
-        cs = np.cumsum(med[None] * np.exp(sig[None] * z), axis=2)
-        support = np.clip(store.lt_support[idx] + delta, 1, H - R)
-        k_idx = (u[..., None] > np.cumsum(store.lt_prob[idx], 1)[None]).sum(-1).clip(0, 2)
-        L = np.take_along_axis(np.broadcast_to(support[None], (n_paths, n, 3)), k_idx[..., None], 2)[..., 0]
-        k = np.clip(L + R, 1, H) - 1
-        out.append(np.take_along_axis(cs, k[..., None], 2)[..., 0])
-    return out[0], out[1]
+    base, scen = np.empty((n_paths, n)), np.empty((n_paths, n))
+    for start in range(0, n, PATH_CHUNK):
+        part = slice(start, start + PATH_CHUNK)
+        z = np.sqrt(rho) * common[:, part] + np.sqrt(1 - rho) * weekly[:, part]
+        base[:, part] = _paths(store, idx[part], z, u[:, part], 0, 1.0)
+        scen[:, part] = _paths(store, idx[part], z, u[:, part], lead_time_delta, demand_factor)
+    return base, scen
+
+
+def _paths(store: DataStore, idx: np.ndarray, z: np.ndarray, u: np.ndarray, delta: int, factor: float):
+    """Demand over lead time + review for one chunk of SKUs, shape (n_paths, len(idx))."""
+    H, R = store.horizon, int(store.cfg["review_weeks"])
+    med, sig = lognormal_params(store, store.p50[idx] * factor, store.p90[idx] * factor)
+    cs = np.cumsum(med[None] * np.exp(sig[None] * z), axis=2)
+    support = np.clip(store.lt_support[idx] + delta, 1, H - R)
+    k_idx = (u[..., None] > np.cumsum(store.lt_prob[idx], 1)[None]).sum(-1).clip(0, 2)
+    L = np.take_along_axis(np.broadcast_to(support[None], (len(z), len(idx), 3)), k_idx[..., None], 2)[..., 0]
+    k = np.clip(L + R, 1, H) - 1
+    return np.take_along_axis(cs, k[..., None], 2)[..., 0]
 
 
 def scenario(store: DataStore, idx: np.ndarray, lead_time_delta: int, demand_shock_pct: float,

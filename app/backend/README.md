@@ -106,11 +106,11 @@ refused. Put the report table in the project README.
 
 Settings can also go in a `.env` file next to `app/` (copy `.env.example`); real environment variables win.
 
-The rate limiter is in memory, per replica. Keep Azure Container Apps at max 1 replica, or move it to Redis.
+The rate limiter is in memory, per replica. Keep the service at 1 instance, or move it to Redis.
 
 ## Deploy
 
-See `../DEPLOY.md` (Azure Container Apps + GitHub Actions) and the scripts in `deploy/`.
+See `../DEPLOY.md` (Render + Vercel).
 
 ## Docker
 
