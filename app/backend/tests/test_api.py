@@ -171,3 +171,11 @@ def test_skus_search_and_paging(client, store):
     a = client.get("/skus", params={"limit": 5}).json()["skus"]
     b = client.get("/skus", params={"limit": 5, "offset": 5}).json()["skus"]
     assert {x["sid"] for x in a}.isdisjoint({x["sid"] for x in b})
+
+
+@pytest.mark.parametrize("origin,allowed", [("http://localhost:5173", True), ("http://127.0.0.1:3001", True),
+                                            ("http://localhost", True), ("https://evil.example", False),
+                                            ("http://localhost.evil.example", False)])
+def test_cors_allows_any_local_port_only(client, origin, allowed):
+    r = client.get("/health", headers={"origin": origin})
+    assert (r.headers.get("access-control-allow-origin") == origin) is allowed

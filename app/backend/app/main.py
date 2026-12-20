@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import threading
 import time
 from collections import OrderedDict, defaultdict, deque
@@ -19,6 +20,7 @@ from .config import settings
 from .llm import ChatClient, LLMError, providers_from_env
 
 STATE: dict = {}
+log = logging.getLogger("uvicorn.error")
 
 
 @asynccontextmanager
@@ -28,6 +30,9 @@ async def lifespan(app: FastAPI):
     STATE["loaded_in_s"] = round(time.time() - t0, 2)
     STATE.setdefault("llm", ChatClient(providers_from_env(), timeout_s=settings.llm_timeout_s))
     STATE["demo"] = load_demo_answers(STATE["store"])
+    log.info("Ready: %d SKUs as of %s loaded in %.2fs, %d demo answers, LLM %s",
+             len(STATE["store"].current), STATE["store"].as_of, STATE["loaded_in_s"], len(STATE["demo"]),
+             "on" if STATE["llm"].configured else "off")
     yield
     STATE.clear()
 
@@ -35,8 +40,6 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Inventory & Replenishment Agent API", version="1.0.0", lifespan=lifespan,
               description="Forecast-driven inventory policy for Favorita SKUs. Sales are real; suppliers, costs, "
                           "lead times, budgets and storage are synthetic.")
-app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_methods=["GET", "POST"],
-                   allow_headers=["*"])
 
 # ------------------------------------------------------------------ rate limiting (per client IP, sliding minute)
 HEAVY = ("/scenario", "/optimize")
@@ -58,10 +61,18 @@ async def rate_limit(request: Request, call_next):
     while q and now - q[0] > 60:
         q.popleft()
     if len(q) >= limit:
-        return JSONResponse({"error": "rate_limited", "message": f"Limit of {limit} requests per minute reached.",
+        log.warning("Rate limited: ip=%s %s %s (%s limit %d/min)", ip, request.method, path, tier, limit)
+        return JSONResponse({"error": "rate_limited",
+                             "message": f"Too many requests: the limit is {limit} per minute. Try again in a minute.",
                              "suggestions": []}, status_code=429, headers={"Retry-After": "60"})
     q.append(now)
     return await call_next(request)
+
+
+# Added after rate_limit so CORS wraps it: a 429 then carries the CORS headers the browser needs to read it
+app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins,
+                   allow_origin_regex=settings.allowed_origin_regex, allow_methods=["GET", "POST"],
+                   allow_headers=["*"], expose_headers=["Retry-After"])
 
 
 @app.exception_handler(tools.ToolError)

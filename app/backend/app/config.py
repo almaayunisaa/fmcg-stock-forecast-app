@@ -29,6 +29,9 @@ class Settings:
         self.data_dir = Path(os.getenv("DATA_DIR", ROOT / "data"))
         # Comma-separated origins allowed to call the API from a browser (the Vercel frontend)
         self.allowed_origins = _list("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+        # Any port on the developer's own machine is allowed too (localhost:3001, :5173, 127.0.0.1:...).
+        # Set ALLOWED_ORIGIN_REGEX to an empty value to turn this off.
+        self.allowed_origin_regex = os.getenv("ALLOWED_ORIGIN_REGEX", r"^http://(localhost|127\.0\.0\.1)(:\d+)?$") or None
         # Requests per minute per client IP; heavy endpoints (scenario, optimize) have their own lower limit
         self.rate_limit_per_min = int(os.getenv("RATE_LIMIT_PER_MIN", "120"))
         self.heavy_rate_limit_per_min = int(os.getenv("HEAVY_RATE_LIMIT_PER_MIN", "20"))
